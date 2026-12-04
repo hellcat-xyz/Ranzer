@@ -1,0 +1,576 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+new file mode 100644
+index 0000000..e593fa9
+--- /dev/null
++++ b/.github/workflows/ci.yml
+@@ -0,0 +1,20 @@
++name: Test and build
++on: [push, pull_request]
++jobs:
++  test:
++    strategy:
++      fail-fast: false
++      matrix:
++        os: [ubuntu-latest, windows-latest, macos-latest]
++        python: ['3.10', '3.12', '3.13']
++    runs-on: ${{ matrix.os }}
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-python@v5
++        with:
++          python-version: ${{ matrix.python }}
++      - run: python -m pip install . build twine
++      - run: python -m unittest discover -s tests -v
++      - run: termcinema --version
++      - run: python -m build
++      - run: python -m twine check dist/*
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..d381201
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,7 @@
++__pycache__/
++*.py[cod]
++.venv/
++build/
++dist/
++*.egg-info/
++*.cast
+diff --git a/README.md b/README.md
+index c7cf222..ca47413 100644
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-# TermCinema
++# TermCinema 2.0 — ULTRA
+ 
+ Turn local video into moving, full-color terminal text. No GUI or video window is required.
+ 
+@@ -21,6 +21,7 @@ On Linux/macOS, use `python3` if `python` is unavailable. On Ubuntu, if system P
+ | braille | Unicode Braille dot patterns | 2 × 4 samples, two colors |
+ | quadrant | Unicode quadrant blocks | 2 × 2 samples, two colors |
+ | block | Unicode upper half block | 1 × 2 samples, two independent colors |
++| adaptive | Font-aware shape matching | 2 × 4 to 6 × 12 samples, two fitted RGB colors |
+ 
+ Braille and quadrant modes approximate the samples with two RGB colors per character. Block mode gives the most direct color reproduction, while Braille has finer spatial detail. ASCII mode is the classic symbols-only look. These are approximations, not pixel-perfect video. Font shape and terminal aspect ratio affect the result.
+ 
+@@ -58,6 +59,44 @@ The output is an asciinema v2 recording containing timestamped ANSI text frames.
+ 
+ ## Limitations
+ 
+-Visual-only: no audio track. Timing is based on the video decoder's reported average FPS; variable-frame-rate footage may not match original timestamps exactly. The video codec must be supported by the installed OpenCV build. Playback performance depends on terminal throughput and CPU speed. Unicode modes require suitable fonts; some terminal emulators may display them differently. No guarantee of pixel-identical reproduction or real-time 60 FPS.
++Optional audio playback uses ffplay with best-effort synchronization; asciicast export is visual-only. Timing is based on the video decoder's reported average FPS; variable-frame-rate footage may not match original timestamps exactly. The video codec must be supported by the installed OpenCV build. Playback performance depends on terminal throughput and CPU speed. Unicode modes require suitable fonts; some terminal emulators may display them differently. No guarantee of pixel-identical reproduction or real-time 60 FPS.
+ 
+ Run `python termcinema.py --help` for all flags.
++
++
++## ULTRA engine (v2)
++
++Install the updated dependencies with `python -m pip install -r requirements.txt`, or install the CLI and importable module with `python -m pip install .` from the project directory. `termcinema --version` should print 2.0.0. `python termcinema.py` without arguments opens a file picker (or prompts for a path if Tk is unavailable), followed by a quality selection. The original commands remain valid.
++
++| Preset | Renderer | Intended use |
++| --- | --- | --- |
++| fast | Half-block | Fast direct RGB playback |
++| hd | Quadrants | Geometric details with two colors |
++| ultra | Adaptive, 3 × 6, ASCII + blocks | Balanced font-aware rendering |
++| cinematic | Adaptive, 4 × 8, ASCII + blocks | Finer sampling and steadier glyphs |
++| insane | Adaptive, 4 × 8, ASCII + blocks + Braille | Largest candidate search; much slower |
++
++```powershell
++py termcinema.py "video.mp4" --preset ultra --auto-quality
++py termcinema.py "video.mp4" --preset cinematic --width 160 --sharpen 0.2 --auto-quality
++py termcinema.py "video.mp4" --preset insane --width 100 --no-status
++py termcinema.py "video.mp4" --mode adaptive --glyph-set ascii --font "C:/Windows/Fonts/consola.ttf"
++py termcinema.py "video.mp4" --preset cinematic --audio --auto-quality
++py termcinema.py "video.mp4" --preset insane --width 160 --height 50 --export movie.cast --export-fps 15
++```
++
++Adaptive rendering rasterizes ASCII glyph shapes from a local monospace font using Pillow, then uses native OpenCV matrix operations to fit two RGB colors per glyph and select the lowest weighted reconstruction error. Unicode blocks and Braille use idealized coverage masks. Use `--font` to match the font in your terminal (a font file is not shipped). Windows defaults to Consolas, macOS to Menlo, and Linux attempts DejaVu Sans Mono or Liberation Mono. Use a modern terminal with TrueColor and suitable Unicode fallback glyphs. Set `--glyph-set ascii` to exclude Unicode, `--detail 2` through `6` for sample density, `--stability 0` to disable glyph stabilization, `--sharpen 0.2` to sharpen, or `--contrast 0.2` to enhance local luminance contrast. Enhancements default to off to preserve the original colors. Explicit mode/detail/glyph-set/stability options override the preset.
++
++`--auto-quality` changes the live grid size based on measured rendering cost. With it disabled, normal frame dropping still applies unless `--no-drop` is used. The best-looking mode varies by source and font; the block engine can be more color-accurate for smooth scenes. Large grids, especially extended mode, can be slow. Native CPU vectorization is used; there is no GPU backend. Exact pixel matching and a guaranteed FPS are not possible. `--audio` requires an external FFmpeg installation with `ffplay` on PATH. Audio restarts on seek, speed change, pause/resume and looping; startup delays and variable frame rates can cause drift. Audio device output has not been verified. Audio is incompatible with `--no-drop` and `--export`.
++
++## Development and release
++
++```sh
++python -m pip install . build twine
++python -m unittest discover -s tests -v
++python -m build
++python -m twine check dist/*
++python -m twine upload --repository testpypi dist/*
++```
++
++The included GitHub Actions workflow tests the source and builds a distribution on Linux, Windows and macOS. Before public release, confirm the distribution name is available, choose a license and add its file and metadata, add repository/project URLs, run CI and manually test Windows/macOS playback and optional audio. This is a beta, not a claim of cross-platform production readiness. The project has not been uploaded to PyPI. Avoid committing API tokens.
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..ccc0c63
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,19 @@
++[build-system]
++requires = ["setuptools>=77", "wheel"]
++build-backend = "setuptools.build_meta"
++
++[project]
++name = "termcinema"
++version = "2.0.0"
++description = "Full-color terminal video playback and font-aware ASCII rendering"
++readme = "README.md"
++requires-python = ">=3.10"
++dependencies = ["opencv-python-headless>=4.8,<5", "numpy>=1.24,<3", "Pillow>=10,<13"]
++keywords = ["ascii", "ansi", "terminal", "video", "unicode", "truecolor"]
++classifiers = ["Development Status :: 4 - Beta", "Environment :: Console", "Programming Language :: Python :: 3", "Topic :: Multimedia :: Video"]
++
++[project.scripts]
++termcinema = "termcinema:main"
++
++[tool.setuptools]
++py-modules = ["termcinema", "termcinema_ultra", "termcinema_audio"]
+diff --git a/requirements.txt b/requirements.txt
+index f55527f..6301eaa 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,2 +1,3 @@
+ opencv-python-headless>=4.8,<5
+ numpy>=1.24,<3
++Pillow>=10,<13
+diff --git a/termcinema.py b/termcinema.py
+index 2fc4374..f42d5b4 100644
+--- a/termcinema.py
++++ b/termcinema.py
+@@ -19,7 +19,15 @@ ESC = '\x1b['
+ RESET = ESC + '0m'
+ HOME = ESC + 'H'
+ CLEAR = ESC + '2J'
+-MODES = ('ascii', 'braille', 'quadrant', 'block')
++__version__ = '2.0.0'
++MODES = ('ascii', 'braille', 'quadrant', 'block', 'adaptive')
++PRESETS = {
++    'fast': ('block', 2, 'hybrid', 0.0),
++    'hd': ('quadrant', 2, 'hybrid', 0.0),
++    'ultra': ('adaptive', 3, 'hybrid', 0.08),
++    'cinematic': ('adaptive', 4, 'hybrid', 0.16),
++    'insane': ('adaptive', 4, 'extended', 0.08),
++}
+ COLORS = ('truecolor', '256', 'mono')
+ RAMP = ' .,:;irsXA253hMHGS#9B&@'
+ QUADRANTS = ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'
+@@ -121,7 +129,16 @@ def raster(frame, w, h, mode, ramp=RAMP, gamma=1.0, ascii_background=False):
+ 
+ 
+ def render(frame,w,h,mode,color,ramp=RAMP,gamma=1.0,ascii_background=False):
+-    chars,fg,bg,glyphs = raster(frame,w,h,mode,ramp,gamma,ascii_background)
++    if mode == "adaptive":
++        from termcinema_ultra import UltraRenderer
++        result = UltraRenderer().raster(frame,w,h)
++    else:
++        result = raster(frame,w,h,mode,ramp,gamma,ascii_background)
++    return encode_raster(result,w,h,color)
++
++
++def encode_raster(result,w,h,color):
++    chars,fg,bg,glyphs = result
+     f = color_codes(fg,color).tolist()
+     b = color_codes(bg,color).tolist() if bg is not None else None
+     chars = chars.tolist()
+@@ -225,7 +242,17 @@ def dimensions(args,frame,export=False):
+     return (mw,mh) if args.stretch else fit_size(frame.shape[1],frame.shape[0],mw,mh,args.cell_aspect)
+ 
+ 
++def reset_renderer(args):
++    if getattr(args, '_renderer', None) is not None:
++        args._renderer.reset()
++
++
+ def draw(frame,w,h,args,mode,color):
++    if mode == 'adaptive':
++        if getattr(args, '_renderer', None) is None:
++            from termcinema_ultra import UltraRenderer
++            args._renderer = UltraRenderer(args.font, args.detail, args.glyph_set, args.stability, args.sharpen, args.contrast)
++        return encode_raster(args._renderer.raster(frame,w,h),w,h,color)
+     return render(frame,w,h,mode,color,args.ramp,args.gamma,args.ascii_background)
+ 
+ 
+@@ -234,30 +261,35 @@ def play(cap,args,fps,total):
+     ok,frame=cap.read()
+     if not ok: raise RuntimeError('No decodable video frames found.')
+     deadline=time.monotonic(); last_size=None; dirty=True; dropped=0
+-    with screen(), Keyboard() as kb:
++    from termcinema_audio import Audio
++    audio_pending=True; quality=next_quality=1.0; slow=0; fast=0; last_cost=0.0
++    with Audio(args) as audio, screen(), Keyboard() as kb:
+         while True:
+             now=time.monotonic()
+             for key in kb.poll():
+                 key=key.lower()
+                 if key in ('q','\x03'): return
+                 if key==' ':
+-                    paused=not paused;deadline=now;dirty=True
+-                elif key=='m': mode=MODES[(MODES.index(mode)+1)%len(MODES)];dirty=True
++                    paused=not paused;deadline=now;dirty=True;audio.stop();audio_pending=not paused
++                elif key=='m': mode=MODES[(MODES.index(mode)+1)%len(MODES)];dirty=True;reset_renderer(args)
+                 elif key=='c': color=COLORS[(COLORS.index(color)+1)%len(COLORS)];dirty=True
+                 elif key in ('+','=','up','-','down'):
+-                    speed=max(0.25,min(4.0,speed*(1.25 if key in ('+','=','up') else 0.8)));deadline=now;dirty=True
++                    speed=max(0.25,min(4.0,speed*(1.25 if key in ('+','=','up') else 0.8)));deadline=now;dirty=True;audio.stop();audio_pending=not paused
+                 elif key in ('left','right','r'):
+                     target=0 if key=='r' else max(0,index+round(fps*5)*(1 if key=='right' else -1))
+                     if total: target=min(target,total-1)
+                     if cap.set(cv2.CAP_PROP_POS_FRAMES,target):
+                         ok,next_frame=cap.read()
+-                        if ok: frame=next_frame;index=target;deadline=now;dirty=True
++                        if ok: frame=next_frame;index=target;deadline=now;dirty=True;reset_renderer(args);audio.stop();audio_pending=not paused
+                         else: cap.set(cv2.CAP_PROP_POS_FRAMES,index+1)
+             w,h=dimensions(args,frame)
++            if args.auto_quality:
++                w,h=max(1,round(w*quality)),max(1,round(h*quality))
+             size=(w,h,shutil.get_terminal_size((101,35)))
+             if size!=last_size:
+                 sys.stdout.write(CLEAR);last_size=size;dirty=True
+             if dirty:
++                started=time.monotonic()
+                 output=HOME+draw(frame,w,h,args,mode,color)
+                 if not args.no_status:
+                     cols=size[2].columns
+@@ -267,6 +299,17 @@ def play(cap,args,fps,total):
+                     if h+2<=size[2].lines:
+                         output+=f'{ESC}{h+1};1H{ESC}2K{status[:max(0,cols-1)]}{ESC}{h+2};1H{ESC}2K{help_text[:max(0,cols-1)]}'
+                 sys.stdout.write(output);sys.stdout.flush();dirty=False
++                last_cost=time.monotonic()-started
++                if audio_pending and not paused:
++                    audio.start(index/fps,speed);audio_pending=False;deadline=time.monotonic()
++                if args.auto_quality and not paused:
++                    budget=1/(fps*speed)
++                    slow=slow+1 if last_cost>budget*1.1 else 0
++                    fast=fast+1 if last_cost<budget*.45 else 0
++                    if slow>=5 and quality>.36:
++                        next_quality=max(.35,quality*.85);slow=fast=0
++                    elif fast>=60 and quality<1:
++                        next_quality=min(1,quality*1.1);slow=fast=0
+             if paused:
+                 time.sleep(0.025);continue
+             interval=1/(fps*speed)
+@@ -288,9 +331,9 @@ def play(cap,args,fps,total):
+             if not ok:
+                 if args.loop and cap.set(cv2.CAP_PROP_POS_FRAMES,0):
+                     ok,next_frame=cap.read()
+-                    if ok: index=-1;deadline=time.monotonic()
++                    if ok: index=-1;deadline=time.monotonic();reset_renderer(args);audio.stop();audio_pending=True
+                 if not ok: return
+-            frame=next_frame;index+=1;dirty=True
++            frame=next_frame;index+=1;dirty=True;quality=next_quality
+ 
+ 
+ def export_cast(cap,args,fps):
+@@ -334,8 +377,18 @@ def positive(value):
+ 
+ def main(argv=None):
+     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+-    p.add_argument('video',help='Local video file (MP4, MKV, MOV, AVI, WebM, etc.)')
+-    p.add_argument('--mode',choices=MODES,default='ascii',help='Glyph rendering algorithm')
++    p.add_argument('video',nargs='?',help='Local video file (MP4, MKV, MOV, AVI, WebM, etc.)')
++    p.add_argument('--version',action='version',version=f'TermCinema {__version__}')
++    p.add_argument('--preset',choices=PRESETS,help='Quality preset (explicit options override it)')
++    p.add_argument('--mode',choices=MODES,help='Glyph rendering algorithm (default: ascii)')
++    p.add_argument('--font',help='Monospace .ttf/.otf font for adaptive rendering')
++    p.add_argument('--detail',type=int,choices=(2,3,4,5,6),help='Adaptive cell sample width; height is twice this')
++    p.add_argument('--glyph-set',choices=('ascii','hybrid','extended'),help='Adaptive candidates: ASCII only, +blocks, +Braille')
++    p.add_argument('--stability',type=float,help='Adaptive glyph stability, 0–1')
++    p.add_argument('--sharpen',type=float,default=0.0,help='Adaptive sharpening, 0–1')
++    p.add_argument('--contrast',type=float,default=0.0,help='Adaptive local contrast enhancement, 0–1')
++    p.add_argument('--auto-quality',action='store_true',help='Adjust live render grid based on frame processing time')
++    p.add_argument('--audio',action='store_true',help='Play audio with external ffplay (best effort)')
+     p.add_argument('--color',choices=COLORS,default='truecolor',help='Terminal color depth')
+     p.add_argument('--width',type=int,help='Maximum columns')
+     p.add_argument('--height',type=int,help='Maximum rows')
+@@ -352,6 +405,31 @@ def main(argv=None):
+     p.add_argument('--export-fps',type=positive,help='Limit export frame rate to reduce file size')
+     p.add_argument('--overwrite',action='store_true',help='Allow replacing an existing export')
+     args=p.parse_args(argv)
++    if not args.video:
++        if not sys.stdin.isatty(): p.error('video is required in non-interactive mode')
++        try:
++            import tkinter as tk
++            from tkinter import filedialog
++            root=tk.Tk();root.withdraw()
++            try: args.video=filedialog.askopenfilename(title='TermCinema — choose a video')
++            finally: root.destroy()
++            if not args.video: return 0
++        except Exception:
++            # TclError is not importable on systems without tkinter; fall back to text input.
++            try: args.video=input('Video file path: ').strip().strip('"')
++            except (EOFError, KeyboardInterrupt): return 130
++        if not args.video: return 0
++        if args.mode is None and args.preset is None:
++            try: choice=input('Quality [fast/hd/ultra/cinematic/insane] (ultra): ').strip().lower()
++            except (EOFError, KeyboardInterrupt): return 130
++            if choice and choice not in PRESETS: p.error('unknown quality preset')
++            args.preset=choice or 'ultra'
++    preset=PRESETS.get(args.preset, ('ascii',3,'hybrid',0.08))
++    args.mode=args.mode or preset[0]; args.detail=args.detail or preset[1]; args.glyph_set=args.glyph_set or preset[2]
++    if args.stability is None: args.stability=preset[3]
++    if any(not 0<=x<=1 for x in (args.stability,args.sharpen,args.contrast)): p.error('stability, sharpen and contrast must be between 0 and 1')
++    if args.audio and (args.export or args.no_drop): p.error('--audio is incompatible with --export and --no-drop')
++    if args.auto_quality and args.export: p.error('--auto-quality is for live playback only')
+     if any(x is not None and x<1 for x in (args.width,args.height)): p.error('width and height must be positive')
+     if len(args.ramp)<2 or any(not 32<=ord(c)<=126 for c in args.ramp): p.error('ramp must have at least two printable ASCII characters')
+     if not 0.25<=args.speed<=4: p.error('speed must be between 0.25 and 4')
+diff --git a/termcinema_audio.py b/termcinema_audio.py
+new file mode 100644
+index 0000000..b155e39
+--- /dev/null
++++ b/termcinema_audio.py
+@@ -0,0 +1,46 @@
++"""Optional external ffplay audio transport (best-effort synchronization)."""
++import os
++import shutil
++import subprocess
++
++
++def tempo_filter(speed):
++    parts = []
++    while speed < .5:
++        parts.append(.5); speed /= .5
++    while speed > 2:
++        parts.append(2); speed /= 2
++    parts.append(speed)
++    return ','.join(f'atempo={p:.8g}' for p in parts)
++
++
++class Audio:
++    def __init__(self, args):
++        self.enabled = args.audio
++        self.path = os.path.abspath(os.path.expanduser(args.video))
++        self.process = None
++        self.executable = shutil.which('ffplay') if self.enabled else None
++        if self.enabled and not self.executable:
++            raise RuntimeError('--audio requires ffplay (from FFmpeg) on PATH.')
++
++    def __enter__(self):
++        return self
++
++    def __exit__(self, *exc):
++        self.stop()
++
++    def stop(self):
++        if self.process is not None:
++            if self.process.poll() is None:
++                self.process.terminate()
++                try:
++                    self.process.wait(timeout=1)
++                except subprocess.TimeoutExpired:
++                    self.process.kill(); self.process.wait()
++            self.process = None
++
++    def start(self, seconds, speed):
++        if not self.enabled:
++            return
++        self.stop()
++        self.process = subprocess.Popen([self.executable, '-nodisp', '-autoexit', '-vn', '-sn', '-loglevel', 'error', '-ss', str(seconds), '-af', tempo_filter(speed), '-i', self.path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0)
+diff --git a/termcinema_ultra.py b/termcinema_ultra.py
+new file mode 100644
+index 0000000..a2fecb3
+--- /dev/null
++++ b/termcinema_ultra.py
+@@ -0,0 +1,129 @@
++"""Font-aware, two-color least-squares renderer for TermCinema."""
++from __future__ import annotations
++
++from functools import lru_cache
++from pathlib import Path
++import os
++import string
++
++import cv2
++import numpy as np
++from PIL import Image, ImageDraw, ImageFont
++
++ASCII = ' ' + string.digits + string.ascii_letters + string.punctuation
++QUADRANTS = ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'
++# Rec. 709 channel weights, softened so saturated color edges remain visible.
++WEIGHTS = np.array([.27, .56, .17], np.float32)
++
++
++def find_font(font=None):
++    if font:
++        try:
++            ImageFont.truetype(font, 48)
++        except OSError as exc:
++            raise RuntimeError(f'Cannot load font: {font}') from exc
++        return font
++    candidates = [str(Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts' / 'consola.ttf'),
++                  '/System/Library/Fonts/Menlo.ttc',
++                  'DejaVuSansMono.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
++                  'LiberationMono-Regular.ttf', '/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf']
++    for candidate in candidates:
++        try:
++            ImageFont.truetype(candidate, 48)
++            return candidate
++        except OSError:
++            continue
++    raise RuntimeError('No supported monospace font found. Pass --font with a .ttf or .otf path, or use --mode block.')
++
++
++@lru_cache(maxsize=12)
++def templates(font_path, detail, glyph_set):
++    """Rasterize printable ASCII; use idealized masks for geometric Unicode."""
++    sw, sh = detail, detail * 2
++    font = ImageFont.truetype(font_path, 48)
++    ascent, descent = font.getmetrics()
++    width, height = max(1, round(font.getlength('M'))), ascent + descent
++    if abs(font.getlength('i') - font.getlength('M')) > 1:
++        raise RuntimeError('--font must be a monospace font.')
++    glyphs, masks = [], []
++    for char in ASCII:
++        im = Image.new('L', (width, height), 0)
++        ImageDraw.Draw(im).text((0, ascent), char, font=font, fill=255, anchor='ls')
++        mask = np.asarray(im.resize((sw, sh), Image.Resampling.BOX), dtype=np.float32) / 255
++        glyphs.append(char); masks.append(mask)
++    if glyph_set != 'ascii':
++        for idx, char in enumerate(QUADRANTS[1:], 1):
++            mask = np.array([(idx >> j) & 1 for j in range(4)], np.float32).reshape(2, 2)
++            masks.append(cv2.resize(mask, (sw, sh), interpolation=cv2.INTER_NEAREST)); glyphs.append(char)
++    if glyph_set == 'extended':
++        # Braille uses idealized dot coverage, not the selected font's fallback glyphs.
++        weights = (1, 8, 2, 16, 4, 32, 64, 128)
++        for idx in range(1, 256):
++            mask = np.array([bool(idx & v) for v in weights], np.float32).reshape(4, 2)
++            masks.append(cv2.resize(mask, (sw, sh), interpolation=cv2.INTER_AREA if sh < 4 else cv2.INTER_NEAREST)); glyphs.append(chr(0x2800 + idx))
++    a = np.asarray(masks, dtype=np.float32).reshape(len(masks), -1)
++    mean = a.mean(axis=1)
++    centered = a - mean[:, None]
++    variance = np.einsum('ij,ij->i', centered, centered)
++    return ''.join(glyphs), a, mean, centered, variance
++
++
++class UltraRenderer:
++    """Fit foreground and background independently for each candidate glyph.
++
++    Uses batched native OpenCV matrix multiplication and bounded working memory.
++    Temporal stabilization penalizes glyph changes, not changes in video colors.
++    """
++    def __init__(self, font=None, detail=3, glyph_set='hybrid', stability=0.08, sharpen=0.0, contrast=0.0):
++        self.font = find_font(font)
++        self.detail = detail
++        self.glyph_set = glyph_set
++        self.stability = stability
++        self.sharpen = sharpen
++        self.contrast = contrast
++        self.previous = None
++        self.glyphs, self.masks, self.mean, self.centered, self.variance = templates(self.font, detail, glyph_set)
++
++    def reset(self):
++        self.previous = None
++
++    def raster(self, frame, w, h):
++        sw, sh = self.detail, self.detail * 2
++        interp = cv2.INTER_AREA if w*sw <= frame.shape[1] and h*sh <= frame.shape[0] else cv2.INTER_LINEAR
++        rgb = cv2.cvtColor(cv2.resize(frame, (w*sw, h*sh), interpolation=interp), cv2.COLOR_BGR2RGB)
++        if self.contrast:
++            lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
++            local = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[..., 0])
++            lab[..., 0] = cv2.addWeighted(lab[..., 0], 1-self.contrast, local, self.contrast, 0)
++            rgb = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
++        if self.sharpen:
++            rgb = cv2.addWeighted(rgb, 1+self.sharpen, cv2.GaussianBlur(rgb, (0, 0), .8), -self.sharpen, 0)
++        p = rgb.reshape(h, sh, w, sw, 3).transpose(0, 2, 1, 3, 4).reshape(w*h, sw*sh, 3).astype(np.float32) / 255
++        n = len(p); k = len(self.glyphs); samples = sw*sh
++        chosen = np.empty(n, np.int32); foreground = np.empty((n, 3), np.uint8); background = np.empty_like(foreground)
++        old = self.previous.ravel() if self.previous is not None and self.previous.shape == (h, w) else None
++        mean = self.mean[None, :, None]; var = self.variance[None, :, None]
++        # A small preference for real ASCII only breaks near-ties; it does not dominate reconstruction error.
++        penalty = np.array([0 if ord(c) < 128 else .000025 for c in self.glyphs], np.float32)
++        for start in range(0, n, 384):
++            x = p[start:start+384]; b = len(x)
++            avg = x.mean(axis=1)[:, None, :]
++            # Covariance of each glyph coverage with each RGB channel.
++            cov = cv2.gemm(x.transpose(0, 2, 1).reshape(b*3, samples), self.centered, 1, None, 0, flags=cv2.GEMM_2_T).reshape(b, 3, k).transpose(0, 2, 1)
++            slope = cov / np.maximum(var, 1e-8)
++            bg = np.clip(avg - mean*slope, 0, 1)
++            fg = np.clip(avg + (1-mean)*slope, 0, 1)
++            d = fg-bg
++            # Squared residual minus the constant input variance. Score the actual clipped colors.
++            err = ((samples*(bg + mean*d - avg)**2 + var*d*d - 2*d*cov) * WEIGHTS).sum(axis=2)
++            err += samples * penalty
++            if old is not None and self.stability:
++                # At most a small normalized error advantage for the prior glyph.
++                # This encourages stable symbols while colors still follow each new frame.
++                err[np.arange(b), old[start:start+b]] -= samples * self.stability * .0025
++            best = err.argmin(axis=1); idx = np.arange(b)
++            chosen[start:start+b] = best
++            foreground[start:start+b] = np.rint(fg[idx,best]*255).astype(np.uint8)
++            background[start:start+b] = np.rint(bg[idx,best]*255).astype(np.uint8)
++        self.previous = chosen.reshape(h, w).copy()
++        return chosen.reshape(h,w), foreground.reshape(h,w,3), background.reshape(h,w,3), self.glyphs
+diff --git a/tests/test_termcinema.py b/tests/test_termcinema.py
+new file mode 100644
+index 0000000..22f66b0
+--- /dev/null
++++ b/tests/test_termcinema.py
+@@ -0,0 +1,66 @@
++import json
++import tempfile
++import unittest
++from pathlib import Path
++
++import cv2
++import numpy as np
++
++import termcinema as tc
++from termcinema_ultra import UltraRenderer, find_font
++from termcinema_audio import tempo_filter
++
++
++class RendererTests(unittest.TestCase):
++    def setUp(self):
++        self.frame = np.random.default_rng(4).integers(0, 256, (48, 64, 3), dtype=np.uint8)
++
++    def test_all_modes_and_colors(self):
++        for mode in tc.MODES:
++            for color in tc.COLORS:
++                with self.subTest(mode=mode, color=color):
++                    out = tc.render(self.frame, 8, 4, mode, color)
++                    self.assertEqual(out.count('\r\n'), 3)
++                    self.assertIn(tc.RESET, out)
++
++    def test_solid_colors(self):
++        for glyph_set in ('ascii', 'hybrid', 'extended'):
++            r = UltraRenderer(glyph_set=glyph_set)
++            frame = np.full((48,64,3), [22,90,200], np.uint8)
++            chars, fg, bg, glyphs = r.raster(frame, 8, 4)
++            self.assertTrue(np.all(bg == [200,90,22]))
++            self.assertEqual(chars.shape, (4,8))
++            r.reset(); self.assertIsNone(r.previous)
++
++    def test_font_matching(self):
++        r = UltraRenderer(detail=4, glyph_set='ascii', stability=0)
++        index = r.glyphs.index('X')
++        mask = r.masks[index].reshape(8,4,1)
++        target = np.rint(mask*np.array([220,200,180]) + (1-mask)*np.array([30,50,70])).astype(np.uint8)
++        chars,fg,bg,glyphs = r.raster(target[...,::-1].copy(),1,1)
++        fit = r.masks[chars[0,0]].reshape(8,4,1)*fg[0,0] + (1-r.masks[chars[0,0]].reshape(8,4,1))*bg[0,0]
++        self.assertLess(np.mean((fit-target)**2), 2.0)
++
++    def test_audio_tempo(self):
++        self.assertEqual(tempo_filter(.25), 'atempo=0.5,atempo=0.5')
++        self.assertEqual(tempo_filter(4), 'atempo=2,atempo=2')
++
++    def test_resize_and_stability(self):
++        r=UltraRenderer(detail=2)
++        r.raster(self.frame,8,4); r.raster(self.frame,8,4)
++        self.assertEqual(r.raster(self.frame,5,3)[0].shape, (3,5))
++
++    def test_export(self):
++        with tempfile.TemporaryDirectory() as d:
++            video=Path(d)/'sample.avi'; cast=Path(d)/'sample.cast'
++            writer=cv2.VideoWriter(str(video),cv2.VideoWriter_fourcc(*'MJPG'),10,(64,48))
++            self.assertTrue(writer.isOpened())
++            for _ in range(4): writer.write(self.frame)
++            writer.release()
++            self.assertEqual(tc.main([str(video),'--preset','ultra','--width','8','--height','4','--export',str(cast)]),0)
++            rows=[json.loads(x) for x in cast.read_text(encoding='utf-8').splitlines()]
++            self.assertEqual(rows[0]['version'],2)
++            self.assertEqual(sum(x[2].startswith(tc.HOME) for x in rows[1:]),4)
++
++
++if __name__ == '__main__': unittest.main()

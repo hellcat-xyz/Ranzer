@@ -1,0 +1,44 @@
+name: Test and build
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.10', '3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install . build twine
+      - run: python -m unittest discover -s tests -v
+      - run: ranzer --version
+      - run: python -m build
+      - run: python -m twine check dist/*
+  fedora:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['44', '45']
+    container: fedora:${{ matrix.release }}
+    steps:
+      - name: Install Fedora dependencies
+        run: dnf -y install git python3 python3-pip fontconfig dejavu-sans-mono-fonts python3-tkinter ffmpeg-free
+      - uses: actions/checkout@v4
+      - name: Install and test
+        shell: bash
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install . build twine
+          python -m unittest discover -s tests -v
+          ranzer --version
+          python -m ranzer --version
+          python -c 'from ranzer_ultra import find_font; print(find_font())'
+          ffplay -version
+          python -m build
+          python -m twine check dist/*
