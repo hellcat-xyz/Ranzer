@@ -1,4 +1,3 @@
-"""Compatibility entry point for Ranzer (formerly TermCinema)."""
 from ranzer import *  # noqa: F401,F403
 from ranzer import __version__
 
