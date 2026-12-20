@@ -1,367 +1,387 @@
-# Ranzer 2.0.1 — ULTRA
+# Ranzer
 
-Turn local video into moving, full-color terminal text. No GUI or video window is required.
+A terminal video player and font-aware ASCII renderer.
 
-## Getting started
+Ranzer converts local video into ANSI text, using ASCII characters and Unicode
+blocks or Braille to reconstruct each frame directly in the terminal. It supports
+24-bit RGB color, interactive playback and export to asciinema recordings.
 
-Ranzer renders local videos as real ANSI terminal text using ASCII and Unicode
-characters with up to 24-bit RGB colors. The current release is a Python-only
-CPU renderer; Rust, a GPU, and a separate video window are not required.
+The adaptive renderer goes beyond conventional brightness-based ASCII art. It
+matches the shape of each character against the source image and fits separate
+foreground and background colors, preserving detail that a simple character ramp
+would otherwise lose.
+
+Ranzer runs locally on the CPU. No GPU, video window or network service is required.
+
+## Quick start
+
+From the root of the repository, with Python 3.10 or newer installed:
+
+```sh
+python -m pip install .
+ranzer "video.mp4" --preset ultra --auto-quality
+```
+
+Use a virtual environment if you are installing into a system-managed Python
+installation. Platform-specific setup is covered below.
+
+```sh
+ranzer                                      # Select a video interactively
+ranzer "video.mp4" --preset fast             # Lightweight playback
+ranzer "video.mp4" --preset cinematic --audio --auto-quality
+ranzer "video.mp4" --mode ascii --color mono # Grayscale ASCII
+```
+
+Press `Q` to quit. Audio is optional and requires `ffplay` on `PATH`.
+
+## Installation
 
 ### Requirements
 
-- Python 3.10 or newer (64-bit Python 3.13 is a good starting point for a new installation).
-- A modern interactive terminal with UTF-8, ANSI escape sequences, and TrueColor support.
-- A monospace font with Unicode block and Braille coverage for the corresponding modes.
-- A local video file in a format supported by OpenCV (e.g. MP4 or WebM).
-- Optional: Tkinter for the graphical video picker; FFmpeg with `ffplay` for sound.
-- Internet access for installing dependencies; local video playback works offline afterward.
+- Python 3.10 or later (3.13 is a reasonable choice for a fresh environment).
+- A UTF-8, ANSI-compatible terminal; TrueColor support is recommended.
+- A monospace font with the glyph coverage required by your chosen renderer.
+- A local video readable by OpenCV.
 
-Start from the extracted Ranzer source archive or your existing project checkout.
-The project root is the directory containing `ranzer.py`, `requirements.txt`,
-and `pyproject.toml`. Run all installation commands from that directory unless
-otherwise indicated. No PyPI publication is required for a local installation.
+OpenCV, NumPy and Pillow are installed with the Python package. Tkinter is
+optional for file selection, and FFmpeg is optional for audio playback.
 
-## Windows 11 setup
+Installation instructions assume you have already cloned or downloaded the
+repository. Run them from the directory containing `pyproject.toml`.
 
-### 1. Install Python, Windows Terminal and Git
+### Windows
 
-Open PowerShell. If you do not already have these applications, install them
-using Windows Package Manager:
+Use PowerShell in Windows Terminal. If needed, install Python and Windows Terminal:
 
 ```powershell
 winget install --id Python.Python.3.13 -e
 winget install --id Microsoft.WindowsTerminal -e
-winget install --id Git.Git -e
 ```
 
-Git is optional for playback, but useful for applying patches and development.
-Alternatively, download Python from <https://www.python.org/downloads/windows/>
-(use the 64-bit installer on x64 Windows and keep Tcl/Tk and pip enabled).
-Windows Terminal may already be installed. Close and reopen the terminal after
-installing applications to refresh PATH.
+Create an isolated environment and install Ranzer:
 
 ```powershell
-py -3.13 --version
-```
-
-If you already have another compatible Python version, use `py --version` and
-replace `py -3.13` in the commands below with the launcher for that version.
-If `py` is unavailable but `python` is available, use `python` instead.
-
-### 2. Open the project and create a virtual environment
-
-For example, if you extracted Ranzer to Downloads:
-
-```powershell
-cd "$HOME\Downloads\ranzer"
-Get-ChildItem
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-Change the example directory to your actual project path, including any nested
-folder created during extraction. If PowerShell blocks script activation, either
-use the no-activation commands below or allow local scripts for this session only:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-.\.venv\Scripts\Activate.ps1
-```
-
-If policy is managed by your organization, do not override it; use the virtual
-environment's executable directly.
-
-### 3. Install Ranzer
-
-```powershell
 python -m pip install --upgrade pip
 python -m pip install .
 ranzer --version
-ranzer --help
 ```
 
-Expected version: `Ranzer 2.0.1`. Installing the project also installs OpenCV,
-NumPy and Pillow. For active development, use `python -m pip install -e .`
-instead. For script-only use, `python -m pip install -r requirements.txt` and
-`python ranzer.py` are sufficient, but do not install the `ranzer` CLI entry point.
-
-If you cannot activate the environment, the equivalent installation and launch are:
+If activation is blocked, use the virtual environment directly rather than
+changing your system's execution policy:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\python.exe -m ranzer --version
-.\.venv\Scripts\python.exe -m ranzer
+.\.venv\Scripts\python.exe -m ranzer "video.mp4" --preset ultra
 ```
 
-### 4. Optional: install audio support
+For audio, install an FFmpeg distribution that includes `ffplay` (for example,
+`winget install --id Gyan.FFmpeg -e`). Reopen the terminal and check
+`ffplay -version`.
 
-Silent video playback does not need a separate FFmpeg installation. To enable
-`--audio`, install a build containing `ffplay`:
+### Linux and macOS
 
-```powershell
-winget install --id Gyan.FFmpeg -e
+Install Python and a suitable terminal font first. On Fedora Workstation or KDE:
+
+```sh
+sudo dnf install python3 python3-pip fontconfig dejavu-sans-mono-fonts
 ```
 
-Open a new terminal, then verify:
+Optional Fedora packages: `python3-tkinter` for the file picker and `ffmpeg-free`
+for audio, subject to the codecs available in that FFmpeg build. On other Linux
+distributions or macOS, use the corresponding packages for your system.
 
-```powershell
-ffplay -version
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install .
+ranzer --version
 ```
 
-If WinGet is unavailable, get a Windows build through
-<https://ffmpeg.org/download.html>, extract it and add its `bin` directory
-(containing `ffplay.exe`) to your user PATH. Open a new terminal to verify again.
-For the file picker, check Tkinter with `python -m tkinter` from the virtual
-environment; a small test window should appear. Close it before running Ranzer.
-The program can prompt for a path if the picker is unavailable.
+If dependency installation fails on a newly released Python version, try a
+compatible interpreter with binary wheels available (such as Python 3.13). Do
+not install into Fedora's system Python with `sudo pip`.
 
-### 5. Play your first video
+### Running from source
 
-Open Windows Terminal with PowerShell, return to the project directory, and
-activate the virtual environment again if you opened a new shell.
+Installing the CLI is not mandatory:
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-ranzer
-ranzer "video.mp4" --preset ultra --auto-quality
-ranzer "$HOME\Videos\example.mp4" --preset cinematic --audio --auto-quality
+```sh
+python -m pip install -r requirements.txt
+python ranzer.py "video.mp4" --preset ultra
 ```
 
-The first command opens a file picker (or text prompt), then asks for a quality
-preset. Use the other commands as alternatives, replacing the video paths with
-real files. The last command requires the optional audio setup. Press `Q` to
-exit playback before entering another command.
+After package installation, `python -m ranzer` also works. The former
+`termcinema` command and modules remain compatibility aliases; new scripts
+should use `ranzer`. Uninstall the old `termcinema` distribution first if it
+conflicts with the installed command.
 
-For the best appearance, use Windows Terminal with Consolas or another
-monospace font that supports the required glyphs, maximize the window or press
-`F11`, and zoom out with `Ctrl` + `-`. For adaptive rendering with Consolas:
+## Rendering modes
+
+Choose a renderer with `--mode`. These are different reconstruction algorithms,
+not just different character palettes.
+
+| Mode | Representation | Samples per cell |
+| --- | --- | --- |
+| `ascii` | Printable characters selected by luminance | 1 × 1 |
+| `block` | Upper half-block with independent top and bottom colors | 1 × 2 |
+| `quadrant` | Unicode quadrant patterns fitted with two colors | 2 × 2 |
+| `braille` | Unicode Braille patterns fitted with two colors | 2 × 4 |
+| `adaptive` | Font-aware glyph matching with fitted foreground and background colors | 2 × 4 to 6 × 12 |
+
+Block mode is a good starting point for smooth color gradients and lower CPU
+cost. Quadrant and Braille modes capture more spatial detail within a cell,
+while adaptive mode searches for the character shape that best reconstructs it.
+
+### Quality presets
+
+Presets select a renderer and, where applicable, its sampling density, glyph
+set and temporal stability.
+
+| Preset | Renderer | Adaptive settings | Use case |
+| --- | --- | --- | --- |
+| `fast` | Block | — | Lightweight playback |
+| `hd` | Quadrant | — | Geometric detail |
+| `ultra` | Adaptive | 3 × 6, hybrid, 0.08 stability | General-purpose adaptive rendering |
+| `cinematic` | Adaptive | 4 × 8, hybrid, 0.16 stability | Finer sampling and steadier glyphs |
+| `insane` | Adaptive | 4 × 8, extended, 0.08 stability | Larger glyph search; higher CPU cost |
+
+A video path without a preset or mode uses `ascii`. Running `ranzer` without a
+video opens a file picker (or a terminal prompt) and offers `ultra` as the
+default preset unless a mode or preset was already supplied.
+
+Explicit `--mode`, `--detail`, `--glyph-set` and `--stability` options override
+the selected preset.
+
+## Usage
+
+### Color and layout
+
+```sh
+ranzer "video.mp4" --mode braille --color truecolor
+ranzer "video.mp4" --mode quadrant --color 256
+ranzer "video.mp4" --mode ascii --color mono --ramp " .:-=+*#%@"
+ranzer "video.mp4" --mode ascii --ascii-background --gamma 1.4
+ranzer "video.mp4" --preset ultra --width 120 --height 40 --auto-quality
+```
+
+`truecolor` (the default) uses 24-bit RGB ANSI sequences. `256` maps colors to
+the xterm palette, and `mono` uses grayscale colors from that palette.
+
+Live playback fits the terminal automatically while preserving the video's
+aspect ratio. Width and height are measured in character cells, not pixels.
+They act as upper bounds; `--stretch` fills the selected grid instead.
+
+For higher detail, maximize the terminal and reduce the font size. If the
+picture looks stretched, adjust `--cell-aspect` to match the physical width of
+a character divided by its height (default: `0.5`).
+
+### Font-aware rendering
+
+```sh
+ranzer "video.mp4" --preset cinematic --detail 4 --glyph-set hybrid --auto-quality
+ranzer "video.mp4" --mode adaptive --glyph-set ascii --stability 0
+ranzer "video.mp4" --preset ultra --sharpen 0.2 --contrast 0.2
+```
+
+The adaptive renderer can discover a local font or accept an explicit font
+file with `--font`. Set the terminal itself to the same font for the closest
+match between the glyph masks and what is displayed.
+
+On Linux with Fontconfig:
+
+```sh
+ranzer "video.mp4" --preset ultra --font "$(fc-match -f '%{file}' 'DejaVu Sans Mono')" --auto-quality
+```
+
+On Windows with Consolas:
 
 ```powershell
 ranzer "video.mp4" --preset ultra --font "$env:WINDIR\Fonts\consola.ttf" --auto-quality
 ```
 
-Set the terminal's actual font to Consolas as well; a font mismatch reduces
-adaptive-rendering accuracy.
+The `ascii` glyph set uses printable ASCII only; `hybrid` adds quadrant
+patterns, and `extended` adds Braille. Higher sampling density and larger glyph
+sets require more computation. Sharpening and local contrast enhancement are
+optional and disabled by default.
 
-## Fedora Linux setup
-
-These instructions target regular Fedora Workstation and KDE installations
-using DNF, including Fedora 44 and 45. The included CI workflow targets those
-releases, but native Fedora desktop playback has not yet been verified. On
-Atomic editions (e.g. Silverblue or Kinoite), prefer a Fedora Toolbox container
-for the development environment rather than treating the host as a DNF system.
-
-### 1. Install system dependencies
-
-```bash
-sudo dnf install python3 python3-pip git fontconfig dejavu-sans-mono-fonts
-python3 --version
-fc-match monospace
-```
-
-Git is needed only for patching or source control. Fontconfig and DejaVu Sans
-Mono provide font discovery and a suitable adaptive-rendering font.
-
-Optional: install the file picker and audio player separately so neither is
-required for silent playback:
-
-```bash
-sudo dnf install python3-tkinter
-sudo dnf install ffmpeg-free
-ffplay -version
-```
-
-If you already have a different FFmpeg distribution with `ffplay`, keep it;
-there is no need to install a conflicting package. Fedora's FFmpeg package has
-codec restrictions, so audio support can vary by file. See the
-[Fedora package listing](https://packages.fedoraproject.org/pkgs/ffmpeg/ffmpeg-free/)
-for details.
-
-### 2. Open the project and create a virtual environment
-
-```bash
-cd ~/Downloads/ranzer
-ls
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Replace the example path with your real project directory. The virtual
-environment avoids modifying Fedora's system Python or using `sudo pip`.
-
-### 3. Install and verify Ranzer
-
-```bash
-python -m pip install --upgrade pip
-python -m pip install .
-ranzer --version
-ranzer --help
-python -c 'from ranzer_ultra import find_font; print(find_font())'
-```
-
-Expected version: `Ranzer 2.0.1`. To work on the source without reinstalling after
-every edit, use `python -m pip install -e .` instead of the normal installation.
-If your Fedora system Python is too new for an available dependency wheel,
-use a compatible side-by-side Python version rather than replacing system Python.
-For example, if your Fedora repositories provide `python3.13`:
-
-```bash
-sudo dnf install python3.13
-python3.13 -m venv .venv313
-source .venv313/bin/activate
-python -m pip install --upgrade pip
-python -m pip install .
-```
-
-The optional Tkinter module must match the chosen interpreter. If unavailable,
-use a video path directly or the text prompt.
-
-### 4. Play your first video
-
-```bash
-ranzer
-ranzer "video.mp4" --preset ultra --auto-quality
-ranzer "$HOME/Videos/example.mp4" --preset cinematic --audio --auto-quality
-```
-
-These are alternative launch commands; use your real video path and omit
-`--audio` if you did not install `ffplay`. When opening a new terminal, return
-to the project directory and run `source .venv/bin/activate` first (or activate
-`.venv313` if you used that environment).
-
-Use a modern terminal such as GNOME Terminal, Konsole, Kitty or WezTerm. Set
-its font to DejaVu Sans Mono or another suitable monospace font, then maximize
-and zoom out for more detail. To match the adaptive renderer to DejaVu Sans Mono:
-
-```bash
-ranzer "video.mp4" --preset ultra --font "$(fc-match -f '%{file}' 'DejaVu Sans Mono')" --auto-quality
-```
-
-To verify the optional file picker from a graphical session, run
-`python -m tkinter`. On headless sessions, Ranzer falls back to asking for a
-path in the terminal. In non-interactive sessions a video path is required.
-
-## Troubleshooting (Windows and Fedora)
-
-| Problem | Solution |
-| --- | --- |
-| `ranzer` is not recognized / command not found | Activate the correct virtual environment, install with `python -m pip install .`, or use `python -m ranzer`. |
-| Python module not found (`cv2`, `numpy`, `PIL`) | Use the same interpreter to install and run: `python -m pip install .`. |
-| `externally-managed-environment` (Fedora) | Create and activate a virtual environment; do not use `sudo pip` or bypass system package protections. |
-| Dependency installation fails or tries to compile OpenCV | Upgrade pip and use a supported Python version/architecture with available binary wheels. |
-| `video file not found` | Check the path and wrap paths containing spaces in double quotes. |
-| Unable to open video / codec error | Try another local video, such as an MP4 with a supported H.264 stream. Codec support depends on the OpenCV build. |
-| `ffplay` missing | Install FFmpeg with `ffplay`, reopen your shell and run `ffplay -version`, or omit `--audio`. |
-| File picker is missing | Install Tkinter for your Python version or enter the video path directly. |
-| Font missing or strange characters | Install a suitable monospace font, select it in the terminal, pass its path with `--font`, or try `--mode ascii`. |
-| Escape codes or incorrect colors | Run inside an interactive ANSI-compatible terminal, not an IDE output pane; try `--color 256` if necessary. |
-| Playback is choppy | Use `--preset fast`, reduce `--width`/`--height`, or enable `--auto-quality`. The insane preset is CPU intensive. |
-| Video is stretched | Keep `--stretch` off and adjust `--cell-aspect` to match your terminal font. |
-| Audio drifts | Use a smaller grid or faster preset. Audio synchronization is best-effort; `--audio` cannot be used with `--no-drop` or `--export`. |
-
-### Upgrade or uninstall
-
-After applying a source update, activate the environment and run
-`python -m pip install .` again (not necessary for ordinary source edits in an
-editable installation). The previous `termcinema` distribution should be
-uninstalled before installing Ranzer because both provide the legacy CLI alias.
-If needed, run `python -m pip uninstall termcinema` then reinstall Ranzer.
-
-To remove the installed package, use `python -m pip uninstall ranzer`. To leave
-the virtual environment, run `deactivate`. The old `python termcinema.py` and
-`termcinema` entry points remain compatibility aliases; prefer `ranzer` or
-`python ranzer.py` for new usage.
-
-## Modes
-
-| Mode | Representation | Detail per terminal cell |
-| --- | --- | --- |
-| ascii | Printable ASCII brightness ramp | 1 sample, one foreground color |
-| braille | Unicode Braille dot patterns | 2 × 4 samples, two colors |
-| quadrant | Unicode quadrant blocks | 2 × 2 samples, two colors |
-| block | Unicode upper half block | 1 × 2 samples, two independent colors |
-| adaptive | Font-aware shape matching | 2 × 4 to 6 × 12 samples, two fitted RGB colors |
-
-Braille and quadrant modes approximate the samples with two RGB colors per character. Block mode gives the most direct color reproduction, while Braille has finer spatial detail. ASCII mode is the classic symbols-only look. These are approximations, not pixel-perfect video. Font shape and terminal aspect ratio affect the result.
-
-```sh
-python ranzer.py video.mp4 --mode braille --loop
-python ranzer.py video.mp4 --mode block --width 160
-python ranzer.py video.mp4 --mode ascii --ascii-background --gamma 1.4
-python ranzer.py video.mp4 --mode quadrant --color 256
-python ranzer.py video.mp4 --mode ascii --color mono --ramp " .:-=+*#%@"
-```
-
-Truecolor (24-bit RGB) is the default. `--color 256` selects the xterm palette and `--color mono` renders grayscale. In live playback, dimensions automatically fit the terminal, with optional width and height caps. Use `--cell-aspect 0.48` to compensate for font proportions, or `--stretch` to fill the grid. Zoom your terminal out for more detail, or reduce `--width` if playback is slow.
-
-## Live controls
+### Playback controls
 
 | Key | Action |
 | --- | --- |
-| Space | Pause/resume |
-| M | Cycle rendering modes |
-| C | Cycle color modes |
-| Left / Right | Seek backward / forward five seconds |
-| + / - or Up / Down | Adjust playback speed (0.25×–4×) |
-| R | Restart |
-| Q / Ctrl+C | Exit |
-
-Other options: `--no-status`, `--no-drop` (preserve every frame even if playback becomes slower than real time), `--speed 1.5`, `--loop`.
-
-## Export a terminal video
+| `Space` | Pause or resume |
+| `M` | Cycle rendering modes |
+| `C` | Cycle color modes |
+| `←` / `→` | Seek backward or forward five seconds |
+| `+` / `-` or `↑` / `↓` | Increase or decrease playback speed |
+| `R` | Restart video |
+| `Q` / `Ctrl+C` | Exit |
 
 ```sh
-python ranzer.py video.mp4 --mode braille --width 120 --height 40 --export movie.cast --export-fps 15
+ranzer "video.mp4" --preset fast --loop --no-status
+ranzer "video.mp4" --preset ultra --speed 1.5 --audio --auto-quality
 ```
 
-The output is an asciinema v2 recording containing timestamped ANSI text frames. With the separate asciinema CLI installed, use `asciinema play movie.cast`. Export defaults to the source frame rate unless capped. Existing outputs are protected unless `--overwrite` is supplied. Recordings can be very large, particularly with truecolor. Reduce width, height, color depth, or export FPS to save space.
+By default, playback can skip stale frames to catch up with the target frame
+rate. `--auto-quality` additionally adjusts grid dimensions based on rendering
+and terminal-output cost. Use `--no-drop` to preserve every frame when playback
+timing is less important than frame completeness.
 
-## Limitations
+Audio playback uses a separate `ffplay` process that restarts after seeking,
+pausing/resuming, changing speed or looping. Synchronization is best effort;
+`--audio` cannot be combined with `--no-drop` or `--export`.
 
-Optional audio playback uses ffplay with best-effort synchronization; asciicast export is visual-only. Timing is based on the video decoder's reported average FPS; variable-frame-rate footage may not match original timestamps exactly. The video codec must be supported by the installed OpenCV build. Playback performance depends on terminal throughput and CPU speed. Unicode modes require suitable fonts; some terminal emulators may display them differently. No guarantee of pixel-identical reproduction or real-time 60 FPS.
-
-Run `python ranzer.py --help` for all flags.
-
-
-## ULTRA engine (v2)
-
-After completing the platform-specific setup above, choose a preset. Run `ranzer` without arguments for interactive selection. All commands below assume your virtual environment is active.
-
-| Preset | Renderer | Intended use |
-| --- | --- | --- |
-| fast | Half-block | Fast direct RGB playback |
-| hd | Quadrants | Geometric details with two colors |
-| ultra | Adaptive, 3 × 6, ASCII + blocks | Balanced font-aware rendering |
-| cinematic | Adaptive, 4 × 8, ASCII + blocks | Finer sampling and steadier glyphs |
-| insane | Adaptive, 4 × 8, ASCII + blocks + Braille | Largest candidate search; much slower |
+### Export to asciinema
 
 ```sh
-ranzer "video.mp4" --preset ultra --auto-quality
-ranzer "video.mp4" --preset cinematic --width 160 --sharpen 0.2 --auto-quality
-ranzer "video.mp4" --preset insane --width 100 --no-status
-ranzer "video.mp4" --mode adaptive --glyph-set ascii
-ranzer "video.mp4" --preset cinematic --audio --auto-quality
-ranzer "video.mp4" --preset insane --width 160 --height 50 --export movie.cast --export-fps 15
+ranzer "video.mp4" --preset ultra --width 100 --height 32 --export movie.cast --export-fps 15
+asciinema play movie.cast
 ```
 
-Adaptive rendering rasterizes ASCII glyph shapes from a local monospace font using Pillow, then uses native OpenCV matrix operations to fit two RGB colors per glyph and select the lowest weighted reconstruction error. Unicode blocks and Braille use idealized coverage masks. Use `--font` to match the font in your terminal (a font file is not shipped). Windows defaults to Consolas, macOS to Menlo, and Linux attempts DejaVu Sans Mono or Liberation Mono. Use a modern terminal with TrueColor and suitable Unicode fallback glyphs. Set `--glyph-set ascii` to exclude Unicode, `--detail 2` through `6` for sample density, `--stability 0` to disable glyph stabilization, `--sharpen 0.2` to sharpen, or `--contrast 0.2` to enhance local luminance contrast. Enhancements default to off to preserve the original colors. Explicit mode/detail/glyph-set/stability options override the preset.
+The export is an asciicast v2 file containing timestamped ANSI text output,
+not a conventional video file. It can be replayed using the separately installed
+[asciinema](https://asciinema.org/) CLI. Audio is not included.
 
-`--auto-quality` changes the live grid size based on measured rendering cost. With it disabled, normal frame dropping still applies unless `--no-drop` is used. The best-looking mode varies by source and font; the block engine can be more color-accurate for smooth scenes. Large grids, especially extended mode, can be slow. Native CPU vectorization is used; there is no GPU backend. Exact pixel matching and a guaranteed FPS are not possible. `--audio` requires an external FFmpeg installation with `ffplay` on PATH. Audio restarts on seek, speed change, pause/resume and looping; startup delays and variable frame rates can cause drift. Audio device output has not been verified. Audio is incompatible with `--no-drop` and `--export`.
+Export does not need an interactive terminal. Without explicit dimensions, the
+render fits within 100 columns by 32 rows. `--export-fps` limits the number of
+rendered frames per source second; `--speed` changes the event timestamps.
+The resulting file can be large, particularly at high resolutions and with
+TrueColor enabled. Use smaller dimensions, a lower frame rate or fewer colors
+if file size matters.
 
-## Development and release
+Existing exports are protected unless `--overwrite` is supplied. Ranzer writes
+through a temporary sibling file before replacing the destination and refuses
+to overwrite the source video.
 
-Activate the virtual environment using the Windows or Fedora instructions above.
-The commands below work on both systems. Start with a clean `dist/` directory
-when building a new release.
+## Command reference
+
+Run `ranzer --help` for the complete CLI reference.
+
+| Option | Description |
+| --- | --- |
+| `--preset NAME` | Select `fast`, `hd`, `ultra`, `cinematic` or `insane`. |
+| `--mode NAME` | Select a rendering algorithm. |
+| `--color MODE` | `truecolor` (default), `256` or `mono`. |
+| `--width N`, `--height N` | Maximum render dimensions in terminal cells. |
+| `--cell-aspect N` | Physical cell width/height ratio; default `0.5`. |
+| `--stretch` | Fill the grid without preserving source aspect ratio. |
+| `--font PATH` | Font file used by the adaptive renderer. |
+| `--detail N` | Adaptive sample width, `2`–`6`; height is twice the width. |
+| `--glyph-set NAME` | `ascii`, `hybrid` or `extended`. |
+| `--stability N` | Adaptive glyph-change penalty, `0`–`1`. |
+| `--sharpen N`, `--contrast N` | Adaptive image enhancements, `0`–`1`; default `0`. |
+| `--ramp STRING` | At least two printable ASCII characters, darkest to brightest. |
+| `--gamma N` | Positive ASCII brightness adjustment; default `1.0`. |
+| `--ascii-background` | Add a muted colored backdrop in ASCII mode. |
+| `--speed N` | Playback multiplier, `0.25`–`4`; default `1.0`. |
+| `--auto-quality` | Adjust live render dimensions to measured rendering cost. |
+| `--no-drop` | Preserve every source frame during playback. |
+| `--no-status` | Hide the playback status and key hints. |
+| `--loop` | Repeat live playback. |
+| `--audio` | Enable optional `ffplay` audio. |
+| `--export FILE` | Write an asciicast v2 recording instead of playing. |
+| `--export-fps N` | Limit export sampling rate to a positive FPS value. |
+| `--overwrite` | Allow replacement of an existing export. |
+| `--version`, `--help` | Print version or CLI help. |
+
+## How it works
+
+```text
+Local video
+    │
+    ▼
+OpenCV decoder ──► Frame resize / RGB conversion
+                           │
+                           ▼
+                    Cell reconstruction
+                  ASCII / geometric / adaptive
+                           │
+                           ▼
+                    ANSI text encoding
+                       │         │
+                       ▼         ▼
+                   Terminal   Asciicast v2
+```
+
+For geometric modes, Ranzer groups RGB samples into cells and splits them along
+the color channel with the greatest contrast. It uses the resulting binary mask
+to select a quadrant or Braille pattern and averages the two color groups.
+Half-block mode assigns the top and bottom sample colors directly.
+
+The adaptive engine rasterizes printable ASCII glyphs using Pillow and caches
+the resulting coverage masks. Quadrants and Braille use idealized geometric
+masks. For each cell, it estimates foreground and background RGB values for
+each candidate using least squares, clips them to the valid color range and
+scores the reconstruction with a weighted squared-error metric. Native OpenCV
+matrix multiplication processes candidates in batches rather than fitting every
+cell and glyph in Python loops. An optional temporal penalty favors the previous
+frame's glyph without freezing its colors.
+
+The selected characters and colors are then encoded as ANSI escape sequences.
+The encoder avoids repeating unchanged color settings within a row and caches
+color sequences within each frame. Live playback uses a monotonic clock, an
+alternate terminal screen and platform-specific keyboard handling.
+
+## Project layout
+
+```text
+ranzer.py                 CLI, decoding, renderers, playback and export
+ranzer_ultra.py           Font discovery, glyph masks and adaptive renderer
+ranzer_audio.py           Optional ffplay process management
+termcinema*.py            Backward-compatible entry points and imports
+pyproject.toml            Package metadata and CLI entry points
+requirements.txt          Runtime dependencies
+tests/test_termcinema.py  Renderer, compatibility and export tests
+.github/workflows/ci.yml  Cross-platform test and build workflow
+```
+
+## Development
+
+Install in editable mode inside your virtual environment:
 
 ```sh
-python -m pip install . build twine
+python -m pip install -e .
 python -m unittest discover -s tests -v
+python -m ranzer --version
+```
+
+Build and validate the distribution locally:
+
+```sh
+python -m pip install build twine
 python -m build
 python -m twine check dist/*
-python -m twine upload --repository testpypi dist/*
 ```
 
-The included GitHub Actions workflow configures source tests and distribution builds on Ubuntu, Windows and macOS, plus Fedora container tests. Fedora jobs must run successfully before claiming Fedora has been verified. Before public release, confirm the distribution name is available, choose a license and add its file and metadata, add repository/project URLs, run CI and manually test Windows/macOS playback and optional audio. This is a beta, not a claim of cross-platform production readiness. The project has not been uploaded to PyPI. Avoid committing API tokens.
+The GitHub Actions workflow defines a test and build matrix for Ubuntu, Windows
+and macOS with Python 3.10, 3.12 and 3.13, plus Fedora 44 and 45 container jobs.
+The presence of a CI configuration does not establish successful runs on every
+platform.
+
+When reporting a rendering or playback issue, include the terminal emulator,
+font, OS, Python version, Ranzer command, and relevant error output. For visual
+or timing issues, a small reproducible video or recording is particularly useful.
+
+## Limitations and troubleshooting
+
+Ranzer is a CPU-based renderer. It approximates video with character cells and
+does not guarantee pixel-identical output or real-time playback at a particular
+frame rate. The terminal's own rendering speed and font coverage matter as much
+as the selected preset. Codec support depends on the installed OpenCV build;
+timing uses the decoder's reported FPS rather than individual presentation
+timestamps, so variable-frame-rate footage can drift. Audio device playback and
+native desktop behavior are not established by the automated tests.
+
+| Problem | What to try |
+| --- | --- |
+| Playback is slow | Use `--preset fast`, lower the grid size or enable `--auto-quality`. |
+| Glyphs look wrong | Match the font with `--font`, or use ASCII-only rendering. |
+| Raw escape sequences appear | Use an interactive ANSI-compatible terminal instead of an IDE output pane. |
+| Colors look wrong | Try `--color 256` and check terminal color support. |
+| Video cannot be opened | Check the local path and codec; quote paths containing spaces. |
+| File picker is unavailable | Pass the video path directly or use the terminal prompt. |
+| `ffplay` is missing or audio drifts | Check `ffplay -version`, reduce render cost, or omit `--audio`. |
+| `ranzer` is not found | Activate the environment, reinstall the package, or use `python -m ranzer`. |
+
